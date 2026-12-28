@@ -90,6 +90,7 @@ export default function BookingsScreen() {
       setIsCreatingAnother(false);
       setStatus("pending");
       await bookingsQuery.refetch();
+      setStatus("draft"); // Let the refreshed server record remain the source of truth.
       Alert.alert("تم إرسال الطلب", nextChannel === "telegram" ? "حُفظ الطلب في قاعدة البيانات وسيبقى قيد الانتظار." : "حُفظ الطلب. WhatsApp اختياري وقد يحتاج إلى إعداد من المركز.");
     } catch {
       Alert.alert("تعذر الحفظ", "تعذر حفظ الحجز في الخادم. تحققي من الاتصال وحاولي مرة أخرى.");
