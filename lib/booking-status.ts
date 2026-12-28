@@ -9,6 +9,6 @@ export function getBookingPresentation(status: SavedBookingStatus | null) {
   return {
     state: status,
     canSubmit: false,
-    canStartAnother: status !== "pending",
+    canStartAnother: status === "approved" || status === "rejected" || status === "cancelled",
   };
 }
