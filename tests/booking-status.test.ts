@@ -18,8 +18,8 @@ describe("customer booking status presentation", () => {
     expect(getBookingPresentation("cancelled")).toEqual({ state: "cancelled", canSubmit: false, canStartAnother: true });
   });
 
-  it("keeps rescheduled bookings visible as awaiting customer follow-up, not as pending approval", () => {
-    expect(getBookingPresentation("rescheduled")).toEqual({ state: "rescheduled", canSubmit: false, canStartAnother: true });
+  it("keeps rescheduled bookings visible until the proposed time is resolved", () => {
+    expect(getBookingPresentation("rescheduled")).toEqual({ state: "rescheduled", canSubmit: false, canStartAnother: false });
   });
 
   it("allows a first request when there is no saved booking", () => {
