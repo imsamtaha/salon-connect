@@ -7,8 +7,9 @@ import { useColors } from "@/hooks/use-colors";
 import { useLanguage } from "@/lib/i18n";
 import { trpc } from "@/lib/trpc";
 import { useThemeContext } from "@/lib/theme-provider";
+import { getBookingPresentation } from "@/lib/booking-status";
 
-type BookingStatus = "draft" | "pending" | "approved";
+type BookingStatus = "draft" | "pending" | "approved" | "rejected" | "rescheduled" | "cancelled";
 
 const services = [
   { id: "facial", name: "تنظيف بشرة عميق", duration: "60 دقيقة", price: "$35" },
@@ -39,6 +40,7 @@ export default function BookingsScreen() {
   const [selectedTime, setSelectedTime] = useState(times[0].id);
   const [customerNote, setCustomerNote] = useState("");
   const [status, setStatus] = useState<BookingStatus>("draft");
+  const [isCreatingAnother, setIsCreatingAnother] = useState(false);
   const [channelModalVisible, setChannelModalVisible] = useState(false);
   const bookingsQuery = trpc.bookings.activity.useQuery(undefined, { retry: false });
   const createBooking = trpc.bookings.create.useMutation();
@@ -46,10 +48,15 @@ export default function BookingsScreen() {
   const selectedTimeLabel = times.find((item) => item.id === selectedTime)?.label ?? times[0].label;
   const service = services.find((item) => item.id === selectedService) ?? services[0];
   const liveAppointment = bookingsQuery.data?.appointment ?? null;
-  const effectiveStatus = status !== "draft" ? status : liveAppointment?.status === "approved" ? "approved" : liveAppointment ? "pending" : "draft";
+  const savedPresentation = getBookingPresentation(liveAppointment?.status ?? null);
+  const effectiveStatus = isCreatingAnother ? "draft" : status !== "draft" ? status : savedPresentation.state;
   const isPending = effectiveStatus === "pending";
   const isApproved = effectiveStatus === "approved";
+  const isRejected = effectiveStatus === "rejected";
+  const isRescheduled = effectiveStatus === "rescheduled";
+  const isCancelled = effectiveStatus === "cancelled";
   const hasBookingRequest = effectiveStatus !== "draft";
+  const canStartAnother = effectiveStatus !== "draft" && effectiveStatus !== "pending";
   const isActivityLoading = bookingsQuery.isLoading;
   const hasLiveRequestError = bookingsQuery.isError || bookingsQuery.data?.databaseAvailable === false;
   const skeletonBase = colorScheme === "dark" ? "#303235" : "#E8E7E3";
@@ -80,6 +87,7 @@ export default function BookingsScreen() {
         contactChannel: nextChannel,
       });
       setChannelModalVisible(false);
+      setIsCreatingAnother(false);
       setStatus("pending");
       await bookingsQuery.refetch();
       Alert.alert("تم إرسال الطلب", nextChannel === "telegram" ? "حُفظ الطلب في قاعدة البيانات وسيبقى قيد الانتظار." : "حُفظ الطلب. WhatsApp اختياري وقد يحتاج إلى إعداد من المركز.");
@@ -97,7 +105,7 @@ export default function BookingsScreen() {
 
     <View style={[styles.activityPanel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <View style={styles.activityHeader}><Text style={[styles.activityTitle, { color: colors.foreground }]}>حالة حجوزاتك</Text><Text style={[styles.activityLabel, { color: colors.primary }]}>LIVE STATUS</Text></View>
-      {isActivityLoading ? <BookingActivitySkeleton base={skeletonBase} highlight={skeletonHighlight} /> : hasLiveRequestError ? <BookingRequestError title={errorCopy.title} body={errorCopy.body} retryLabel={errorCopy.retry} retryingLabel={errorCopy.retrying} isRetrying={bookingsQuery.isRefetching} onRetry={() => bookingsQuery.refetch()} colors={colors} colorScheme={colorScheme} /> : hasBookingRequest ? <View style={styles.activityBody}><View style={[styles.activityDot, { backgroundColor: isApproved ? colors.success : colors.warning }]} /><View style={styles.activityCopy}><Text style={[styles.activityStatus, { color: colors.foreground }]}>{isApproved ? "تم اعتماد طلبك" : "طلبك بانتظار الموافقة"}</Text><Text style={[styles.activityMeta, { color: colors.muted }]}>{activityMeta}</Text></View></View> : <View style={styles.emptyBooking}><View style={[styles.emptyIcon, { backgroundColor: selectedSurface }]}><Text style={[styles.emptyIconText, { color: colors.primary }]}>✦</Text></View><View style={styles.emptyBookingCopy}><Text style={[styles.emptyBookingTitle, { color: colors.foreground }]}>لا توجد حجوزات مرسلة بعد</Text><Text style={[styles.emptyBookingText, { color: colors.muted }]}>اختاري الخدمة والموعد أدناه لإرسال أول طلب إلى المركز.</Text></View></View>}
+      {isActivityLoading ? <BookingActivitySkeleton base={skeletonBase} highlight={skeletonHighlight} /> : hasLiveRequestError ? <BookingRequestError title={errorCopy.title} body={errorCopy.body} retryLabel={errorCopy.retry} retryingLabel={errorCopy.retrying} isRetrying={bookingsQuery.isRefetching} onRetry={() => bookingsQuery.refetch()} colors={colors} colorScheme={colorScheme} /> : hasBookingRequest ? <View style={styles.activityBody}><View style={[styles.activityDot, { backgroundColor: isApproved ? colors.success : colors.warning }]} /><View style={styles.activityCopy}><Text style={[styles.activityStatus, { color: colors.foreground }]}>{isApproved ? "تم اعتماد طلبك" : isRejected ? "لم تتم الموافقة على طلبك" : isCancelled ? "تم إلغاء هذا الحجز" : isRescheduled ? "اقترح المركز موعداً معدّلاً" : "طلبك بانتظار الموافقة"}</Text><Text style={[styles.activityMeta, { color: colors.muted }]}>{activityMeta}</Text></View></View> : <View style={styles.emptyBooking}><View style={[styles.emptyIcon, { backgroundColor: selectedSurface }]}><Text style={[styles.emptyIconText, { color: colors.primary }]}>✦</Text></View><View style={styles.emptyBookingCopy}><Text style={[styles.emptyBookingTitle, { color: colors.foreground }]}>لا توجد حجوزات مرسلة بعد</Text><Text style={[styles.emptyBookingText, { color: colors.muted }]}>اختاري الخدمة والموعد أدناه لإرسال أول طلب إلى المركز.</Text></View></View>}
     </View>
 
     <Section title="1 · اختاري الخدمة" colors={colors}><View style={styles.optionGrid}>{services.map((item) => <RaisedButton key={item.id} onPress={() => setSelectedService(item.id)} style={[styles.serviceCard, { backgroundColor: colors.surface, borderColor: selectedService === item.id ? colors.primary : colors.border }]}><Text style={[styles.optionTitle, { color: colors.foreground }]}>{item.name}</Text><Text style={[styles.optionMeta, { color: colors.muted }]}>{item.duration} · {item.price}</Text>{selectedService === item.id && <Text style={[styles.selectedMark, { color: colors.primary }]}>✓ مختارة</Text>}</RaisedButton>)}</View></Section>
@@ -106,7 +114,7 @@ export default function BookingsScreen() {
     <Section title="4 · اختاري الوقت" colors={colors}><View style={styles.chips}>{times.map((item) => <RaisedButton key={item.id} onPress={() => setSelectedTime(item.id)} style={[styles.chip, { borderColor: selectedTime === item.id ? colors.primary : colors.border, backgroundColor: selectedTime === item.id ? selectedSurface : colors.surface }]}><Text style={{ color: selectedTime === item.id ? colors.primary : colors.foreground, fontWeight: "800" }}>{item.label}</Text></RaisedButton>)}</View></Section>
     <Section title="5 · أضيفي ملاحظة للمركز" colors={colors}><TextInput value={customerNote} onChangeText={setCustomerNote} placeholder="مثال: أفضّل غرفة هادئة أو لدي مناسبة خاصة" placeholderTextColor={colors.muted} multiline maxLength={300} textAlign="right" style={[styles.noteInput, { backgroundColor: colors.surface, borderColor: colors.border, color: colors.foreground }]} /></Section>
 
-    <View style={[styles.summary, { backgroundColor: colors.surface, borderColor: colors.border }]}><Text style={[styles.summaryKicker, { color: colors.primary }]}>ملخص الطلب</Text><Text style={[styles.summaryTitle, { color: colors.foreground }]}>{service.name}</Text><Text style={[styles.summaryMeta, { color: colors.muted }]}>{selectedStaff} · {selectedDate} · {selectedTime}</Text>{customerNote.trim() ? <Text style={[styles.customerNotePreview, { color: colors.muted }]}>ملاحظتك: {customerNote.trim()}</Text> : null}<Text style={[styles.pendingNote, { color: isApproved ? colors.success : colors.warning }]}>{isApproved ? "✓ تمت موافقة المركز وإشعارك عبر Telegram" : isPending ? "طلبك بانتظار موافقة إدارة المركز" : "لن يثبت الموعد إلا بعد موافقة إدارة المركز"}</Text>{status === "draft" && <RaisedButton tone="primary" onPress={submitBooking} style={[styles.primaryButton, { backgroundColor: colors.primary }]}><Text style={styles.primaryText}>إرسال طلب الحجز</Text></RaisedButton>}{isPending && <View style={styles.pendingActions}><View style={[styles.pendingBadge, { borderColor: colors.warning }]}><Text style={{ color: colors.warning, fontWeight: "900" }}>قيد الانتظار</Text></View></View>}{isApproved && <RaisedButton onPress={() => setStatus("draft")} style={[styles.outlineButton, { borderColor: colors.border }]}><Text style={{ color: colors.foreground, fontWeight: "800" }}>إنشاء طلب آخر</Text></RaisedButton>}</View>
+    <View style={[styles.summary, { backgroundColor: colors.surface, borderColor: colors.border }]}><Text style={[styles.summaryKicker, { color: colors.primary }]}>ملخص الطلب</Text><Text style={[styles.summaryTitle, { color: colors.foreground }]}>{service.name}</Text><Text style={[styles.summaryMeta, { color: colors.muted }]}>{selectedStaff} · {selectedDate} · {selectedTime}</Text>{customerNote.trim() ? <Text style={[styles.customerNotePreview, { color: colors.muted }]}>ملاحظتك: {customerNote.trim()}</Text> : null}<Text style={[styles.pendingNote, { color: isApproved ? colors.success : colors.warning }]}>{isApproved ? "✓ تمت موافقة المركز وإشعارك عبر Telegram" : isRejected ? "يمكنك إرسال طلب جديد بموعد آخر." : isCancelled ? "يمكنك إنشاء طلب حجز جديد." : isRescheduled ? "يرجى مراجعة الموعد المقترح مع المركز." : isPending ? "طلبك بانتظار موافقة إدارة المركز" : "لن يثبت الموعد إلا بعد موافقة إدارة المركز"}</Text>{status === "draft" && <RaisedButton tone="primary" onPress={submitBooking} style={[styles.primaryButton, { backgroundColor: colors.primary }]}><Text style={styles.primaryText}>إرسال طلب الحجز</Text></RaisedButton>}{isPending && <View style={styles.pendingActions}><View style={[styles.pendingBadge, { borderColor: colors.warning }]}><Text style={{ color: colors.warning, fontWeight: "900" }}>قيد الانتظار</Text></View></View>}{canStartAnother && <RaisedButton onPress={() => { setIsCreatingAnother(true); setStatus("draft"); }} style={[styles.outlineButton, { borderColor: colors.border }]}><Text style={{ color: colors.foreground, fontWeight: "800" }}>إنشاء طلب آخر</Text></RaisedButton>}</View>
     <Modal visible={channelModalVisible} transparent animationType="fade" onRequestClose={() => setChannelModalVisible(false)}><View style={styles.modalBackdrop}><View style={[styles.modalCard, { backgroundColor: colors.background }]}><Text style={[styles.modalTitle, { color: colors.foreground }]}>اختاري طريقة التواصل</Text><Text style={[styles.modalBody, { color: colors.muted }]}>سنستخدم القناة المختارة لإشعارك بالموافقة والتذكير قبل الموعد.</Text><RaisedButton tone="primary" onPress={() => confirmChannel("telegram")} style={[styles.channelButton, { backgroundColor: colors.primary }]}><Text style={styles.channelButtonText}>Telegram · متاح الآن</Text></RaisedButton><RaisedButton onPress={() => confirmChannel("whatsapp")} style={[styles.channelButton, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}><Text style={[styles.channelButtonText, { color: colors.foreground }]}>WhatsApp · خيار إضافي</Text></RaisedButton><RaisedButton onPress={() => setChannelModalVisible(false)} style={styles.cancelButton}><Text style={[styles.cancelText, { color: colors.muted }]}>إلغاء</Text></RaisedButton></View></View></Modal>
   </ScrollView></ScreenContainer>;
 }
