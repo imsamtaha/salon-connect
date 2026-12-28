@@ -39,7 +39,6 @@ export default function BookingsScreen() {
   const [selectedDate, setSelectedDate] = useState(dates[1].id);
   const [selectedTime, setSelectedTime] = useState(times[0].id);
   const [customerNote, setCustomerNote] = useState("");
-  const [status, setStatus] = useState<BookingStatus>("draft");
   const [isCreatingAnother, setIsCreatingAnother] = useState(false);
   const [submittedBooking, setSubmittedBooking] = useState<{ id: string; status: BookingStatus; serviceName: string; staffName: string; appointmentAtISO: string } | null>(null);
   const [channelModalVisible, setChannelModalVisible] = useState(false);
@@ -52,7 +51,7 @@ export default function BookingsScreen() {
   const liveMatchesSubmitted = Boolean(submittedBooking && liveAppointment?.id === submittedBooking.id);
   const activityStatus = liveMatchesSubmitted ? liveAppointment?.status ?? submittedBooking?.status : submittedBooking?.status ?? liveAppointment?.status ?? null;
   const activityPresentation = getBookingPresentation(activityStatus);
-  const effectiveStatus = isCreatingAnother ? "draft" : status !== "draft" ? status : activityPresentation.state;
+  const effectiveStatus = isCreatingAnother ? "draft" : activityPresentation.state;
   const isPending = effectiveStatus === "pending";
   const isApproved = effectiveStatus === "approved";
   const isRejected = effectiveStatus === "rejected";
@@ -102,7 +101,6 @@ export default function BookingsScreen() {
         appointmentAtISO: `${selectedDate}T${selectedTime}`,
       });
       setIsCreatingAnother(false);
-      setStatus("pending");
       await bookingsQuery.refetch();
       Alert.alert("تم إرسال الطلب", nextChannel === "telegram" ? "حُفظ الطلب في قاعدة البيانات وسيبقى قيد الانتظار." : "حُفظ الطلب. WhatsApp اختياري وقد يحتاج إلى إعداد من المركز.");
     } catch {
@@ -119,7 +117,7 @@ export default function BookingsScreen() {
 
     <View style={[styles.activityPanel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <View style={styles.activityHeader}><Text style={[styles.activityTitle, { color: colors.foreground }]}>حالة حجوزاتك</Text><Text style={[styles.activityLabel, { color: colors.primary }]}>LIVE STATUS</Text></View>
-      {isActivityLoading ? <BookingActivitySkeleton base={skeletonBase} highlight={skeletonHighlight} /> : hasLiveRequestError ? <BookingRequestError title={errorCopy.title} body={errorCopy.body} retryLabel={errorCopy.retry} retryingLabel={errorCopy.retrying} isRetrying={bookingsQuery.isRefetching} onRetry={() => bookingsQuery.refetch()} colors={colors} colorScheme={colorScheme} /> : hasBookingRequest ? <View style={styles.activityBody}><View style={[styles.activityDot, { backgroundColor: isApproved ? colors.success : colors.warning }]} /><View style={styles.activityCopy}><Text style={[styles.activityStatus, { color: colors.foreground }]}>{activityIsApproved ? "تم اعتماد طلبك" : activityIsRejected ? "لم تتم الموافقة على طلبك" : activityIsCancelled ? "تم إلغاء هذا الحجز" : activityIsRescheduled ? "اقترح المركز موعداً معدّلاً" : "طلبك بانتظار الموافقة"}</Text><Text style={[styles.activityMeta, { color: colors.muted }]}>{activityMeta}</Text></View></View> : <View style={styles.emptyBooking}><View style={[styles.emptyIcon, { backgroundColor: selectedSurface }]}><Text style={[styles.emptyIconText, { color: colors.primary }]}>✦</Text></View><View style={styles.emptyBookingCopy}><Text style={[styles.emptyBookingTitle, { color: colors.foreground }]}>لا توجد حجوزات مرسلة بعد</Text><Text style={[styles.emptyBookingText, { color: colors.muted }]}>اختاري الخدمة والموعد أدناه لإرسال أول طلب إلى المركز.</Text></View></View>}
+      {isActivityLoading ? <BookingActivitySkeleton base={skeletonBase} highlight={skeletonHighlight} /> : hasLiveRequestError ? <BookingRequestError title={errorCopy.title} body={errorCopy.body} retryLabel={errorCopy.retry} retryingLabel={errorCopy.retrying} isRetrying={bookingsQuery.isRefetching} onRetry={() => bookingsQuery.refetch()} colors={colors} colorScheme={colorScheme} /> : hasBookingRequest ? <View style={styles.activityBody}><View style={[styles.activityDot, { backgroundColor: activityIsApproved ? colors.success : colors.warning }]} /><View style={styles.activityCopy}><Text style={[styles.activityStatus, { color: colors.foreground }]}>{activityIsApproved ? "تم اعتماد طلبك" : activityIsRejected ? "لم تتم الموافقة على طلبك" : activityIsCancelled ? "تم إلغاء هذا الحجز" : activityIsRescheduled ? "اقترح المركز موعداً معدّلاً" : "طلبك بانتظار الموافقة"}</Text><Text style={[styles.activityMeta, { color: colors.muted }]}>{activityMeta}</Text></View></View> : <View style={styles.emptyBooking}><View style={[styles.emptyIcon, { backgroundColor: selectedSurface }]}><Text style={[styles.emptyIconText, { color: colors.primary }]}>✦</Text></View><View style={styles.emptyBookingCopy}><Text style={[styles.emptyBookingTitle, { color: colors.foreground }]}>لا توجد حجوزات مرسلة بعد</Text><Text style={[styles.emptyBookingText, { color: colors.muted }]}>اختاري الخدمة والموعد أدناه لإرسال أول طلب إلى المركز.</Text></View></View>}
     </View>
 
     <Section title="1 · اختاري الخدمة" colors={colors}><View style={styles.optionGrid}>{services.map((item) => <RaisedButton key={item.id} onPress={() => setSelectedService(item.id)} style={[styles.serviceCard, { backgroundColor: colors.surface, borderColor: selectedService === item.id ? colors.primary : colors.border }]}><Text style={[styles.optionTitle, { color: colors.foreground }]}>{item.name}</Text><Text style={[styles.optionMeta, { color: colors.muted }]}>{item.duration} · {item.price}</Text>{selectedService === item.id && <Text style={[styles.selectedMark, { color: colors.primary }]}>✓ مختارة</Text>}</RaisedButton>)}</View></Section>
